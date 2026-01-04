@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>俺だけレベルアップ｜デイリー管理</title>
+
+<style>
+body {
+  font-family: sans-serif;
+  background: #0f172a;
+  color: #e5e7eb;
+  text-align: center;
+  padding: 20px;
+}
+
+.quest {
+  background: #020617;
+  margin: 15px auto;
+  padding: 15px;
+  border-radius: 12px;
+  max-width: 420px;
+  box-shadow: 0 0 15px #38bdf8;
+}
+
+button {
+  margin: 5px;
+  padding: 6px 12px;
+  font-size: 15px;
+  border: none;
+  border-radius: 8px;
+  background: #38bdf8;
+}
+
+.done { color: #22c55e; font-weight: bold; }
+.info { margin-bottom: 10px; color: #94a3b8; }
+
+#calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  max-width: 420px;
+  margin: 15px auto;
+}
+
+.day {
+  padding: 8px 0;
+  border-radius: 6px;
+  background: #020617;
+}
+
+.clear {
+  background: #22c55e;
+  color: #020617;
+  font-weight: bold;
+}
+
+.summary {
+  background: #020617;
+  max-width: 420px;
+  margin: 10px auto 25px;
+  padding: 10px;
+  border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>📜 デイリークエスト</h1>
+
+<p class="info" id="today"></p>
+<p class="info">
+Lv.<span id="level">1</span> /
+EXP <span id="exp">0</span> /
+ストリーク <span id="streak">0</span>日<br>
+称号：<span id="title">初心者ハンター</span>
+</p>
+
+<div class="quest">
+  <h2>📚 勉強</h2>
+  <p><span id="study">0</span> / 180 分</p>
+  <button onclick="add('study',10)">＋10分</button>
+  <p id="studyDone"></p>
+</div>
+
+<div class="quest">
+  <h2>💪 腕立て</h2>
+  <p><span id="push">0</span> / 100 回</p>
+  <button onclick="add('push',10)">＋10回</button>
+  <p id="pushDone"></p>
+</div>
+
+<div class="quest">
+  <h2>🦵 背筋</h2>
+  <p><span id="back">0</span> / 100 回</p>
+  <button onclick="add('back',10)">＋10回</button>
+  <p id="backDone"></p>
+</div>
+
+<div class="quest">
+  <h2>🔥 腹筋</h2>
+  <p><span id="abs">0</span> / 100 回</p>
+  <button onclick="add('abs',10)">＋10回</button>
+  <p id="absDone"></p>
+</div>
+
+<h2>📅 達成カレンダー</h2>
+<div class="info">
+  <button onclick="changeMonth(-1)">◀</button>
+  <span id="monthLabel"></span>
+  <button onclick="changeMonth(1)">▶</button>
+</div>
+
+<div class="summary">
+  <h3>📊 月間合計</h3>
+  <p>
+    勉強：<span id="sumStudy">0</span> 分<br>
+    腕立て：<span id="sumPush">0</span> 回 /
+    背筋：<span id="sumBack">0</span> 回 /
+    腹筋：<span id="sumAbs">0</span> 回
+  </p>
+</div>
+
+<div id="calendar"></div>
+
+<script>
+const goals = { study:180, push:100, back:100, abs:100 };
+let viewDate = new Date();
+
+function getToday5AM(){
+  const n = new Date();
+  const d = new Date(n);
+  if (n.getHours() < 5) d.setDate(d.getDate()-1);
+  return d.toISOString().slice(0,10);
+}
+
+function load(k){ return Number(localStorage.getItem(k))||0; }
+function save(k,v){ localStorage.setItem(k,v); }
+
+function saveHistory(date){
+  const h = JSON.parse(localStorage.getItem("history")||"[]");
+  if (!h.includes(date)){
+    h.push(date);
+    localStorage.setItem("history",JSON.stringify(h));
+  }
+}
+
+function checkDailyReset(){
+  const today = getToday5AM();
+  const saved = localStorage.getItem("date");
+
+  if (saved && saved !== today){
+    let clear = true;
+    for (let k in goals){
+      if (load(k) < goals[k]) clear = false;
+    }
+    if (clear){
+      saveHistory(saved);
+      save("streak", load("streak")+1);
+      save("exp", load("exp")+50);
+    } else {
+      save("streak", 0);
+    }
+    for (let k in goals) save(k,0);
+  }
+  localStorage.setItem("date",today);
+}
+
+function add(k,v){
+  let n = load(k)+v;
+  if (n > goals[k]) n = goals[k];
+  save(k,n);
+  update();
+}
+
+function levelCalc(){
+  let exp = load("exp");
+  let lv = 1;
+  while (exp >= lv*100){
+    exp -= lv*100;
+    lv++;
+  }
+  save("level",lv);
+  save("exp",exp);
+}
+
+function getTitle(){
+  const lv = load("level");
+  const st = load("streak");
+  if (lv >= 10) return "S級ハンター";
+  if (st >= 7) return "継続者";
+  if (lv >= 5) return "成長中";
+  return "初心者ハンター";
+}
+
+function drawCalendar(){
+  const cal = document.getElementById("calendar");
+  cal.innerHTML="";
+  const hist = JSON.parse(localStorage.getItem("history")||"[]");
+
+  const y = viewDate.getFullYear();
+  const m = viewDate.getMonth();
+  document.getElementById("monthLabel").textContent = `${y}年 ${m+1}月`;
+
+  const first = new Date(y,m,1).getDay();
+  const last = new Date(y,m+1,0).getDate();
+
+  let sumStudy=0, sumPush=0, sumBack=0, sumAbs=0;
+
+  for(let i=0;i<first;i++) cal.innerHTML+="<div></div>";
+
+  for(let d=1;d<=last;d++){
+    const ds = `${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    const cleared = hist.includes(ds);
+    cal.innerHTML += `<div class="day ${cleared?"clear":""}">${d}</div>`;
+    if (cleared){
+      sumStudy += goals.study;
+      sumPush  += goals.push;
+      sumBack  += goals.back;
+      sumAbs   += goals.abs;
+    }
+  }
+
+  document.getElementById("sumStudy").textContent = sumStudy;
+  document.getElementById("sumPush").textContent  = sumPush;
+  document.getElementById("sumBack").textContent  = sumBack;
+  document.getElementById("sumAbs").textContent   = sumAbs;
+}
+
+function changeMonth(diff){
+  viewDate.setMonth(viewDate.getMonth()+diff);
+  drawCalendar();
+}
+
+function update(){
+  levelCalc();
+  document.getElementById("today").textContent = "📅 "+getToday5AM();
+
+  for (let k in goals){
+    document.getElementById(k).textContent = load(k);
+    document.getElementById(k+"Done").innerHTML =
+      load(k)>=goals[k] ? "<span class='done'>✔ 達成</span>" : "";
+  }
+
+  document.getElementById("level").textContent = load("level")||1;
+  document.getElementById("exp").textContent = load("exp");
+  document.getElementById("streak").textContent = load("streak");
+  document.getElementById("title").textContent = getTitle();
+
+  drawCalendar();
+}
+
+checkDailyReset();
+update();
+</script>
+
+</body>
+</html>
